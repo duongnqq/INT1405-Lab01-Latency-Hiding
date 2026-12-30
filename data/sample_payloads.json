@@ -1,0 +1,97 @@
+{
+  "description": "Dữ liệu mẫu kiểm thử cho bài Lab 01 (INT1405 - Client-Server Form-Validation Split Layout)",
+  "note": "KHÔNG chứa mật khẩu thật. Tất cả dữ liệu chỉ dùng cho mục đích kiểm thử và demo cục bộ.",
+  "cases": [
+    {
+      "id": "invalid_all_fields",
+      "category": "client_format_reject",
+      "expected_http_status": 400,
+      "expected_stage": "server_format",
+      "description": "Dữ liệu sai cả 4 trường — Task 2 chặn ngay tại trình duyệt (0 HTTP RTT), Task 1 gửi lên Server chịu đủ RTT.",
+      "payload": {
+        "username": "ab",
+        "email": "sai-email",
+        "age": "9",
+        "password": "123"
+      }
+    },
+    {
+      "id": "taken_username_authoritative",
+      "category": "server_authoritative_reject",
+      "expected_http_status": 400,
+      "expected_stage": "server_authoritative",
+      "description": "Đúng định dạng ở Client nhưng username 'admin' đã tồn tại — chỉ Server có thẩm quyền từ chối.",
+      "payload": {
+        "username": "admin",
+        "email": "admin@student.ptithcm.edu.vn",
+        "age": "22",
+        "password": "MatKhauManh123"
+      }
+    },
+    {
+      "id": "valid_student_registration",
+      "category": "accepted",
+      "expected_http_status": 200,
+      "expected_stage": "accepted",
+      "description": "Dữ liệu hợp lệ — qua kiểm tra Client, qua tái kiểm tra Server và băm PBKDF2-HMAC-SHA256.",
+      "payload": {
+        "username": "sinh_vien_01",
+        "email": "n23dccn150@student.ptithcm.edu.vn",
+        "age": "21",
+        "password": "MatKhauManh123"
+      }
+    },
+    {
+      "id": "edge_whitespace_password",
+      "category": "edge_case",
+      "expected_http_status": 400,
+      "expected_stage": "server_format",
+      "description": "Mật khẩu đủ 8 ký tự nhưng toàn khoảng trắng — phải bị từ chối ở cả Client lẫn Server.",
+      "payload": {
+        "username": "sinh_vien_02",
+        "email": "sv02@student.ptithcm.edu.vn",
+        "age": "20",
+        "password": "        "
+      }
+    },
+    {
+      "id": "tamper_null_username_and_bool_age",
+      "category": "security_tamper",
+      "expected_http_status": 400,
+      "expected_stage": "server_format",
+      "description": "Payload giả mạo gửi thẳng bằng curl/Postman với kiểu JSON sai (null, bool) — kiểm chứng Defense-in-Depth.",
+      "payload": {
+        "username": null,
+        "email": "sv03@student.ptithcm.edu.vn",
+        "age": true,
+        "password": "MatKhauManh123"
+      }
+    },
+    {
+      "id": "edge_unicode_digits_age",
+      "category": "edge_case",
+      "expected_http_status": 400,
+      "expected_stage": "server_format",
+      "description": "Tuổi dùng chữ số Unicode Arabic-Indic ('٢١') — phải bị chặn đồng nhất ở cả JS và Python.",
+      "payload": {
+        "username": "sinh_vien_03",
+        "email": "sv03@student.ptithcm.edu.vn",
+        "age": "٢١",
+        "password": "MatKhauManh123"
+      }
+    },
+    {
+      "id": "edge_crlf_trailing_newline",
+      "category": "security_tamper",
+      "expected_http_status": 400,
+      "expected_stage": "server_format",
+      "description": "Ký tự điều khiển / newline nối sau username và email — chặn regex $ trailing-newline pitfall.",
+      "payload": {
+        "username": "sinh_vien_04\n",
+        "email": "sv04@student.ptithcm.edu.vn\r\n",
+        "age": "21",
+        "password": "MatKhauManh123"
+      }
+    }
+  ]
+}

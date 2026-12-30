@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>INT1405 Lab 01: Client-Server Form-Validation Split Layout</title>
+  <link rel="stylesheet" href="/static/style.css?v=1.0.0">
+</head>
+<body>
+
+  <header>
+    <div class="header-meta">
+      <span class="meta-pill">INT1405 Hệ thống Phân tán</span>
+      <span class="meta-pill">Lecture 01: The Illusion of One</span>
+      <span class="meta-pill">PTITHCM · Khoa CNTT 2</span>
+      <span class="meta-pill">Nguyễn Quốc Dương · N23DCCN150</span>
+    </div>
+    <h1>Client-Server Form-Validation Split Layout (Latency Hiding)</h1>
+    <p><strong>The Mission:</strong> Thiết kế kiến trúc phân tách Client–Server nhằm chủ động che giấu độ trễ mạng WAN, bảo toàn trải nghiệm phản hồi tức thì (<em>The Illusion of One</em>) và giữ nguyên tính bảo mật phía Server.</p>
+  </header>
+
+  <section class="control-panel" aria-label="Network simulation controls">
+    <div class="network-toggle">
+      <label for="wanSelect">Môi trường truyền thông mạng (Header <code>X-Simulated-WAN-Ms</code>):</label>
+      <select id="wanSelect">
+        <option value="150" selected>Mạng WAN thực tế (~150 ms RTT — 75 ms uplink + 75 ms downlink)</option>
+        <option value="300">Mạng WAN xuyên lục địa (~300 ms RTT — Độ trễ cao)</option>
+        <option value="0">Localhost thuần (0 ms delay — Đo loopback/TCP stack thực tế)</option>
+      </select>
+    </div>
+    <div id="networkBadge" class="network-badge badge-wan">WAN Simulation: 150 ms RTT</div>
+  </section>
+
+  <section class="arch-section">
+    <h2>Kiến trúc so sánh: Traditional vs. Client-Server Split Layout</h2>
+    <img class="arch-img" src="/static/architecture.svg?v=1.0.0" alt="Sơ đồ kiến trúc Traditional Server-Only Validation và Split Client-Server Latency Hiding">
+    <p id="policySummary" class="footnote">Đang tải hợp đồng giao tiếp từ <code>GET /api/rules</code>...</p>
+  </section>
+
+  <main class="grid">
+    <!-- TASK 1 -->
+    <section class="card">
+      <h3>
+        <span>Task 1: Traditional Network</span>
+        <span class="tag tag-red">Slow Round-Trip Penalty</span>
+      </h3>
+      <p class="card-desc">
+        Không kiểm tra dữ liệu tại Client. Mọi request (kể cả dữ liệu sai định dạng) đều gửi đồng bộ qua mạng lên <code>POST /api/register</code> và chịu đủ 1 vòng RTT.
+      </p>
+      <form id="form1" novalidate>
+        <label for="u1">Username</label>
+        <input id="u1" type="text" value="ab" autocomplete="off">
+        <label for="e1">Email</label>
+        <input id="e1" type="text" value="sai-email" autocomplete="off">
+        <label for="a1">Age</label>
+        <input id="a1" type="text" value="9" autocomplete="off">
+        <label for="p1">Password</label>
+        <input id="p1" type="password" value="123" autocomplete="new-password">
+        <div class="btns">
+          <button type="submit" id="btn1" class="primary">Submit Task 1</button>
+          <button type="button" data-fill-task="1" data-fill-mode="invalid">Mẫu SAI</button>
+          <button type="button" data-fill-task="1" data-fill-mode="taken">Mẫu TRÙNG (admin)</button>
+          <button type="button" data-fill-task="1" data-fill-mode="valid">Mẫu ĐÚNG</button>
+        </div>
+      </form>
+      <div id="res1" class="log">Chưa có kết quả gửi request...</div>
+    </section>
+
+    <!-- TASK 2 -->
+    <section class="card">
+      <h3>
+        <span>Task 2: Latency Hiding (Split Layout)</span>
+        <span class="tag tag-green">Instant Local Feedback</span>
+      </h3>
+      <p class="card-desc">
+        Chuyển mã JS (<code>static/app.js</code>, cache 1 giờ) về Client kiểm tra định dạng cục bộ trước khi truyền tải. Kiểm tra trùng lặp và băm mật khẩu vẫn do Server quyết định.
+      </p>
+      <form id="form2" novalidate>
+        <label for="u2">Username</label>
+        <input id="u2" type="text" value="ab" autocomplete="off">
+        <small id="err-username" class="field-error"></small>
+
+        <label for="e2">Email</label>
+        <input id="e2" type="text" value="sai-email" autocomplete="off">
+        <small id="err-email" class="field-error"></small>
+
+        <label for="a2">Age</label>
+        <input id="a2" type="text" value="9" autocomplete="off">
+        <small id="err-age" class="field-error"></small>
+
+        <label for="p2">Password</label>
+        <input id="p2" type="password" value="123" autocomplete="new-password">
+        <small id="err-password" class="field-error"></small>
+
+        <div class="btns">
+          <button type="submit" id="btn2" class="primary">Submit Task 2</button>
+          <button type="button" data-fill-task="2" data-fill-mode="invalid">Mẫu SAI</button>
+          <button type="button" data-fill-task="2" data-fill-mode="taken">Mẫu TRÙNG (admin)</button>
+          <button type="button" data-fill-task="2" data-fill-mode="valid">Mẫu ĐÚNG</button>
+          <button type="button" id="btnTamper" class="warning">Bypass Client (Tamper POST)</button>
+        </div>
+      </form>
+      <div id="res2" class="log">Chưa có kết quả thẩm định...</div>
+    </section>
+  </main>
+
+  <!-- TASK 3 -->
+  <section class="section-card">
+    <h3>Task 3: Performance Delta &amp; Peter Deutsch's 8 False Assumptions</h3>
+    <p class="section-desc">
+      Bấm <strong>Submit Task 1</strong> và <strong>Submit Task 2</strong> với dữ liệu sai, hoặc chạy benchmark tự động 10 vòng để đo trung bình độ trễ thực tế và byte JSON tiết kiệm.
+    </p>
+
+    <div class="action-row">
+      <button type="button" id="btnAuto" class="primary">Chạy benchmark tự động 10 vòng (Dữ liệu sai)</button>
+      <span class="footnote">Thử <strong>Mẫu TRÙNG (admin)</strong> ở Task 2 để thấy ranh giới kiểm tra phía Server, hoặc bấm <strong>Bypass Client (Tamper POST)</strong> để kiểm chứng Defense-in-Depth.</span>
+    </div>
+
+    <div class="delta-stats">
+      <div class="stat-card">
+        <div id="statT1" class="stat-val">---</div>
+        <div class="stat-lbl">Task 1 RTT (Server-Only)</div>
+      </div>
+      <div class="stat-card">
+        <div id="statT2" class="stat-val">---</div>
+        <div class="stat-lbl">Task 2 Time (Local JS)</div>
+      </div>
+      <div class="stat-card">
+        <div id="statDiff" class="stat-val stat-val-success">---</div>
+        <div class="stat-lbl">Độ trễ tiết kiệm (Delta)</div>
+      </div>
+      <div class="stat-card">
+        <div id="statSpeedup" class="stat-val">---</div>
+        <div class="stat-lbl">Tốc độ cải thiện (Speedup)</div>
+      </div>
+      <div class="stat-card">
+        <div id="statBytes" class="stat-val stat-val-success">---</div>
+        <div class="stat-lbl">JSON Payload tiết kiệm / lần</div>
+      </div>
+    </div>
+
+    <div class="bar-container">
+      <div class="bar-row">
+        <div class="bar-label">Task 1 (Traditional):</div>
+        <div class="bar-track">
+          <div id="barT1" class="bar-fill fill-t1"></div>
+        </div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Task 2 (Latency Hiding):</div>
+        <div class="bar-track">
+          <div id="barT2" class="bar-fill fill-t2"></div>
+        </div>
+      </div>
+      <p id="barT2Text" class="footnote">Chưa có dữ liệu so sánh.</p>
+    </div>
+
+    <div class="security-box">
+      <strong>Edge-Case &amp; Security Principle (25% Rubric):</strong> Client-side validation chỉ phục vụ UX và ẩn độ trễ, <strong>KHÔNG</strong> phải ranh giới bảo mật. Kẻ tấn công có thể dùng <code>curl</code>, Postman hoặc DevTools bỏ qua JS. Server luôn tái kiểm tra Content-Type, giới hạn 16 KB, kiểu dữ liệu (chặn <code>null</code>/<code>bool</code>/<code>array</code>), ký tự điều khiển, trùng lặp username và băm mật khẩu bằng PBKDF2-HMAC-SHA256.
+    </div>
+
+    <h4 class="table-heading">Đối chiếu 8 Giả định sai lầm (Theo đúng thứ tự Lecture 01 — Slide 9)</h4>
+    <table>
+      <thead>
+        <tr>
+          <th class="col-num">#</th>
+          <th>Giả định sai (Lecture 01 Slide 9)</th>
+          <th>Mức độ giảm thiểu</th>
+          <th>Phân tích từ kiến trúc Local Validation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1</strong></td>
+          <td><strong>The network is reliable</strong><br><small>(Mạng luôn tin cậy)</small></td>
+          <td><span class="status-badge status-partial">Giảm phụ thuộc</span></td>
+          <td>Khi mạng chập chờn hoặc mất kết nối tạm thời, Task 2 vẫn cảnh báo lỗi định dạng ngay lập tức thay vì treo chờ timeout như Task 1.</td>
+        </tr>
+        <tr>
+          <td><strong>2</strong></td>
+          <td><strong>The network is secure</strong><br><small>(Mạng luôn an toàn)</small></td>
+          <td><span class="status-badge status-none">Không giải quyết</span></td>
+          <td>Client có thể bị giả mạo hoặc bỏ qua (nút <em>Bypass Client</em>). Bắt buộc giữ <code>validate_server_format()</code> và kiểm tra thẩm quyền trên Server.</td>
+        </tr>
+        <tr>
+          <td><strong>3</strong></td>
+          <td><strong>The network is homogeneous</strong><br><small>(Mạng đồng nhất)</small></td>
+          <td><span class="status-badge status-partial">Giảm tác động</span></td>
+          <td>Mã JS chạy thống nhất qua chuẩn Web/ECMAScript trên mọi trình duyệt và hệ điều hành client, tách biệt với môi trường Python/Server.</td>
+        </tr>
+        <tr>
+          <td><strong>4</strong></td>
+          <td><strong>The topology does not change</strong><br><small>(Cấu trúc mạng không đổi)</small></td>
+          <td><span class="status-badge status-partial">Tăng độc lập</span></td>
+          <td>Khi tuyến mạng thay đổi hoặc proxy/server đổi vị trí, pha kiểm tra định dạng cục bộ vẫn hoạt động bình thường không phụ thuộc routing.</td>
+        </tr>
+        <tr>
+          <td><strong>5</strong></td>
+          <td><strong>Latency is zero</strong><br><small>(Độ trễ bằng 0)</small></td>
+          <td><span class="status-badge status-direct">Giải quyết trực tiếp</span></td>
+          <td><strong>Trọng tâm bài Lab:</strong> Loại bỏ hoàn toàn 1 vòng RTT đồng bộ khi nhập sai, phản hồi trong vài chục µs tại RAM để giữ <em>The Illusion of One</em>.</td>
+        </tr>
+        <tr>
+          <td><strong>6</strong></td>
+          <td><strong>Bandwidth is infinite</strong><br><small>(Băng thông vô hạn)</small></td>
+          <td><span class="status-badge status-direct">Tiết kiệm 100%</span></td>
+          <td>Chặn payload sai ngay tại Client nên tốn 0 Byte HTTP request/response (chưa kể header TCP/HTTP/TLS) cho mọi lần nhập sai định dạng.</td>
+        </tr>
+        <tr>
+          <td><strong>7</strong></td>
+          <td><strong>Transport cost is zero</strong><br><small>(Chi phí truyền tải bằng 0)</small></td>
+          <td><span class="status-badge status-direct">Giảm chi phí Server</span></td>
+          <td>Giảm chi phí mở socket, serialize/parse JSON và giải phóng CPU Server khỏi việc xử lý các request rác không hợp lệ.</td>
+        </tr>
+        <tr>
+          <td><strong>8</strong></td>
+          <td><strong>There is one administrator</strong><br><small>(Chỉ có 1 quản trị viên)</small></td>
+          <td><span class="status-badge status-none">Không liên quan</span></td>
+          <td>Liên quan đến chính sách quản trị đa miền (multi-domain trust/policy), không được giải quyết bởi client-side form validation.</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="footnote">*Ghi chú: Thứ tự trên bám sát <strong>Lecture 01 Slide 9</strong>. Trong danh sách gốc của L. Peter Deutsch / Sun Microsystems (1994), thứ tự lần lượt là: (1) reliable, (2) latency is zero, (3) bandwidth is infinite, (4) secure, (5) topology doesn't change, (6) one administrator, (7) transport cost is zero, (8) homogeneous.</p>
+  </section>
+
+  <script src="/static/app.js?v=1.0.0"></script>
+</body>
+</html>
